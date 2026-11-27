@@ -1,0 +1,12 @@
+# Выгрузка канала — личные данные, в репозиторий не попадает
+data/telegram-posts/*
+!data/telegram-posts/README.md
+
+# Результаты запусков
+results/*
+!results/.gitkeep
+
+# Локальные настройки Claude Code и секреты
+.claude/settings.local.json
+.env
+__pycache__/

@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Контент-пайплайн на AI-агентах</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column; the pipeline is a vertical track of steps, the demo is a news card feeding a chat bubble */
+:root {
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --ink: #101722;
+  --ink-2: #4a5566;
+  --ink-3: #7a8596;
+  --line: #dde3ea;
+  --accent: #1f8fd6;
+  --accent-wash: #e3f1fb;
+  --bubble: #ffffff;
+  --chat-bg: #d9e7ef;
+  --ok: #1d9a6c;
+  --f-display: "Unbounded", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Golos Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e131a; --surface: #161d27; --ink: #e8edf3; --ink-2: #a9b4c2; --ink-3: #7d8898;
+    --line: #273140; --accent: #4fb3f0; --accent-wash: #15324a; --bubble: #1f2a37; --chat-bg: #0f1d29; --ok: #3cc28f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e131a; --surface: #161d27; --ink: #e8edf3; --ink-2: #a9b4c2; --ink-3: #7d8898;
+  --line: #273140; --accent: #4fb3f0; --accent-wash: #15324a; --bubble: #1f2a37; --chat-bg: #0f1d29; --ok: #3cc28f;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 400 16px/1.6 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 48px 64px;
+}
+.wrap { max-width: 760px; margin: 0 auto; display: grid; gap: 56px; }
+h1, h2 { font-family: var(--f-display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(28px, 6vw, 44px); line-height: 1.12; font-weight: 700; }
+h2 { font-size: 22px; line-height: 1.25; font-weight: 500; }
+p { margin: 0; }
+.eyebrow { font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+.lede { font-size: 18px; color: var(--ink-2); max-width: 62ch; }
+code, .mono { font-family: var(--f-mono); font-size: 0.86em; }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+
+header { display: grid; gap: 18px; }
+.facts { display: flex; flex-wrap: wrap; gap: 10px 28px; margin-top: 6px; }
+.fact { display: grid; }
+.fact b { font-family: var(--f-display); font-size: 26px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.fact span { font-size: 14px; color: var(--ink-3); }
+
+section { display: grid; gap: 20px; }
+.section-head { display: grid; gap: 8px; }
+.section-head p { color: var(--ink-2); max-width: 62ch; }
+
+/* Pipeline track */
+.track { list-style: none; margin: 0; padding: 0; display: grid; }
+.step { display: grid; grid-template-columns: 40px 1fr; gap: 16px; position: relative; padding-bottom: 22px; }
+.step:last-child { padding-bottom: 0; }
+.step::before { content: ""; position: absolute; left: 19px; top: 40px; bottom: 0; width: 2px; background: var(--line); }
+.step:last-child::before { display: none; }
+.dot { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--accent); color: var(--accent); background: var(--surface);
+  display: grid; place-items: center; font-family: var(--f-display); font-size: 15px; font-weight: 500; }
+.step.final .dot { background: var(--accent); color: var(--surface); }
+.step-body { display: grid; gap: 4px; padding-top: 6px; min-width: 0; }
+.step-title { font-weight: 600; font-size: 17px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.tool { font-family: var(--f-mono); font-size: 12.5px; color: var(--ink-2); background: var(--accent-wash); padding: 1px 8px; border-radius: 4px; font-weight: 400; }
+.step-body p { color: var(--ink-2); }
+
+/* Rules */
+.rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 28px; margin: 0; padding: 0; list-style: none; }
+.rules li { padding-left: 22px; position: relative; color: var(--ink-2); }
+.rules li::before { content: ""; position: absolute; left: 2px; top: 0.62em; width: 10px; height: 6px; border-left: 2px solid var(--ok); border-bottom: 2px solid var(--ok); transform: rotate(-45deg); }
+.rules li b { color: var(--ink); font-weight: 600; }
+@media (max-width: 620px) { .rules { grid-template-columns: 1fr; } }
+
+/* Demo */
+.demo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 700px) { .demo { grid-template-columns: 1fr; } }
+.col-label { font-size: 13px; color: var(--ink-3); margin-bottom: 8px; display: block; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 10px; font-size: 15px; }
+.card dl { margin: 0; display: grid; gap: 8px; }
+.card dt { font-size: 12px; color: var(--ink-3); letter-spacing: 0.04em; text-transform: uppercase; }
+.card dd { margin: 0; color: var(--ink-2); }
+.card .headline { font-weight: 600; color: var(--ink); font-size: 16px; line-height: 1.35; }
+.chat { background: var(--chat-bg); border-radius: 10px; padding: 16px; display: grid; gap: 12px; }
+.bubble { background: var(--bubble); border-radius: 14px 14px 14px 4px; padding: 12px 14px 8px; font-size: 15px; line-height: 1.5; display: grid; gap: 8px; max-width: 100%; }
+.bubble .meta { font-size: 12px; color: var(--ink-3); text-align: right; }
+.bubble a { text-decoration: none; }
+.switch { display: flex; gap: 8px; flex-wrap: wrap; }
+.switch button { font: 500 14px var(--f-body); color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.switch button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Files */
+.files { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-size: 12px; color: var(--ink-3); font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
+td:first-child { white-space: nowrap; font-family: var(--f-mono); font-size: 13.5px; }
+td:nth-child(2) { color: var(--ink-3); white-space: nowrap; }
+td:last-child { color: var(--ink-2); }
+
+.skills { display: flex; flex-wrap: wrap; gap: 8px; }
+.skills span { border: 1px solid var(--line); background: var(--surface); padding: 5px 12px; border-radius: 6px; font-size: 14.5px; }
+footer { color: var(--ink-3); font-size: 14px; border-top: 1px solid var(--line); padding-top: 20px; max-width: 62ch; }
+html, body { margin: 0; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Проект · автоматизация контента</span>
+    <h1>AI-копирайтер, который пишет посты в голосе автора канала</h1>
+    <p class="lede">Я собрал в Claude Code пайплайн из скиллов и агентов. Одна команда <code>/content-pipeline</code> находит свежие инфоповоды по темам канала, читает статьи целиком и пишет по каждой готовый пост для Telegram в стиле конкретного автора.</p>
+    <div class="facts">
+      <div class="fact"><b>400</b><span>постов разобрано, чтобы описать стиль</span></div>
+      <div class="fact"><b>1</b><span>команда на весь цикл</span></div>
+      <div class="fact"><b>6 из 6</b><span>постов готовы за последний прогон</span></div>
+    </div>
+    <p><a href="https://github.com/nikkdrag17/ai-content-pipeline" target="_blank" rel="noopener">Код на GitHub →</a></p>
+  </header>
+
+  <section>
+    <div class="section-head">
+      <h2>Как устроен пайплайн</h2>
+      <p>Каждый шаг отдельный модуль: стиль, темы, поиск и написание можно править и перезапускать по отдельности.</p>
+    </div>
+    <ol class="track">
+      <li class="step">
+        <span class="dot">1</span>
+        <div class="step-body">
+          <span class="step-title">Анализ канала <span class="tool">субагенты</span></span>
+          <p>На вход идёт выгрузка истории канала из Telegram Desktop. Параллельные субагенты разобрали её: 643 сообщения за два года, из них 400 с текстом. На выходе получились два документа: tone of voice и карта тем.</p>
+        </div>
+      </li>
+      <li class="step">
+        <span class="dot">2</span>
+        <div class="step-body">
+          <span class="step-title">Tone of voice <span class="tool">skill</span></span>
+          <p>Как автор пишет: длина и структура постов, типичные начала и концовки, лексика, эмодзи, ирония. Отдельно отмечено, какие посты в канале чужие (репосты, реклама), чтобы не копировать их тон.</p>
+        </div>
+      </li>
+      <li class="step">
+        <span class="dot">3</span>
+        <div class="step-body">
+          <span class="step-title">Карта тем <span class="tool">skill</span></span>
+          <p>Категории с примерными долями, растущие и заброшенные темы, стоп-лист (политика, финсоветы, гайды) и форматы постов.</p>
+        </div>
+      </li>
+      <li class="step">
+        <span class="dot">4</span>
+        <div class="step-body">
+          <span class="step-title">Поиск инфоповодов <span class="tool">/find-news</span></span>
+          <p>Агент через браузер обходит sostav.ru, vc.ru, rb.ru, new-retail.ru, Хабр и The Verge. Он отбирает новости за 7 дней по карте тем, читает каждую статью целиком и сохраняет 5–10 лучших с идеей поста и черновой первой строкой.</p>
+        </div>
+      </li>
+      <li class="step">
+        <span class="dot">5</span>
+        <div class="step-body">
+          <span class="step-title">Агент-копирайтер <span class="tool">post-writer</span></span>
+          <p>На каждый инфоповод запускается отдельный копирайтер, все параллельно. Каждый перед работой заново читает tone of voice и пишет пост только по фактам из отчёта.</p>
+        </div>
+      </li>
+      <li class="step final">
+        <span class="dot">6</span>
+        <div class="step-body">
+          <span class="step-title">Готовые посты <span class="tool">/create-posts</span></span>
+          <p>Посты показываются в чате и сохраняются в файл с датой. Если какой-то пост не получился, это видно в разделе «Не написаны» с причиной.</p>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>Что нужно для старта</h2>
+      <p>Главное сырьё — история постов канала. Без неё агенту не из чего понять, как пишет автор и о чём его канал.</p>
+    </div>
+    <ol class="track">
+      <li class="step">
+        <span class="dot">1</span>
+        <div class="step-body">
+          <span class="step-title">Выгрузить историю канала <span class="tool">Telegram Desktop</span></span>
+          <p>Открыть канал, в меню ⋮ выбрать «Экспорт истории чата». Фото и видео можно не выгружать, нужны только тексты. Формат HTML или JSON. Чем больше постов, тем точнее стиль: в этом проекте их было 400 за два года.</p>
+        </div>
+      </li>
+      <li class="step">
+        <span class="dot">2</span>
+        <div class="step-body">
+          <span class="step-title">Положить выгрузку в проект <span class="tool">data/telegram-posts/</span></span>
+          <p>Файл <code>messages.html</code> из экспорта кладётся в папку с данными. Репосты и рекламные интеграции чистить вручную не нужно: агент сам отделяет их от голоса автора.</p>
+        </div>
+      </li>
+      <li class="step">
+        <span class="dot">3</span>
+        <div class="step-body">
+          <span class="step-title">Собрать стиль и карту тем <span class="tool">/analyze-channel</span></span>
+          <p>Один раз на канал. Два субагента параллельно разбирают выгрузку и сохраняют результат в скиллы <code>tone-of-voice</code> и <code>post-topics</code>. Их можно поправить руками, если автор хочет что-то уточнить.</p>
+        </div>
+      </li>
+      <li class="step final">
+        <span class="dot">4</span>
+        <div class="step-body">
+          <span class="step-title">Запускать по расписанию или вручную <span class="tool">/content-pipeline</span></span>
+          <p>Дальше нужны только Claude Code и браузерное расширение Claude для чтения новостей. Каждый запуск даёт новый отчёт с инфоповодами и файл с постами.</p>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>Пример: от новости к посту</h2>
+      <p>Реальный результат одного прогона. Слева запись из отчёта /find-news, справа пост, который написал агент.</p>
+    </div>
+    <div class="switch" role="group" aria-label="Выбор примера">
+      <button type="button" id="ex-0" aria-pressed="true" data-ex="0">RuStore на Smart TV</button>
+      <button type="button" id="ex-1" aria-pressed="false" data-ex="1">Роботы везут лекарства</button>
+      <button type="button" id="ex-2" aria-pressed="false" data-ex="2">Каналы магазинов в МАКС</button>
+    </div>
+    <div class="demo">
+      <div>
+        <span class="col-label">Инфоповод из отчёта</span>
+        <div class="card">
+          <div class="headline" id="news-title"></div>
+          <dl>
+            <div><dt>Тема по карте</dt><dd id="news-topic"></dd></div>
+            <div><dt>Суть</dt><dd id="news-gist"></dd></div>
+          </dl>
+          <a id="news-link" href="#" target="_blank" rel="noopener">Открыть статью</a>
+        </div>
+      </div>
+      <div>
+        <span class="col-label">Пост от агента-копирайтера</span>
+        <div class="chat">
+          <div class="bubble" id="post"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>Правила, которые держат качество</h2>
+      <p>Генерация сама по себе простая. Основная работа ушла на ограничения, чтобы посты можно было публиковать без переписывания.</p>
+    </div>
+    <ul class="rules">
+      <li><b>Никаких выдуманных фактов.</b> В отчёт и пост попадает только то, что прочитано в статье.</li>
+      <li><b>Статья читается целиком.</b> Решения по заголовку запрещены, отброшенные новости записываются с причиной.</li>
+      <li><b>Без повторов.</b> Ссылки из прошлых отчётов больше не предлагаются.</li>
+      <li><b>Стоп-лист тем.</b> Политику, финсоветы и гайды агент отбрасывает сразу.</li>
+      <li><b>Стиль читается каждый раз.</b> Правки tone of voice сразу влияют на следующий пост.</li>
+      <li><b>Посты не правятся молча.</b> Замечания пишутся отдельной строкой, текст агента остаётся как есть.</li>
+    </ul>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>Из чего состоит</h2>
+    </div>
+    <div class="files">
+      <table>
+        <thead><tr><th>Файл</th><th>Тип</th><th>Что делает</th></tr></thead>
+        <tbody>
+          <tr><td>analyze-channel</td><td>skill</td><td>Разбирает выгрузку канала и собирает стиль и карту тем</td></tr>
+          <tr><td>content-pipeline</td><td>skill</td><td>Запускает поиск, передаёт отчёт копирайтеру, подводит итог</td></tr>
+          <tr><td>find-news</td><td>skill</td><td>Ищет и читает новости через браузер, пишет отчёт с идеями</td></tr>
+          <tr><td>create-posts</td><td>skill</td><td>Разбирает отчёт и параллельно запускает копирайтеров</td></tr>
+          <tr><td>post-writer</td><td>agent</td><td>Пишет один пост по одному инфоповоду в стиле автора</td></tr>
+          <tr><td>tone-of-voice</td><td>skill</td><td>Описание стиля автора с правилами и примерами</td></tr>
+          <tr><td>post-topics</td><td>skill</td><td>Карта тем, динамика и стоп-лист</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>Что я на этом отработал</h2>
+    </div>
+    <div class="skills">
+      <span>Claude Code</span><span>Субагенты и параллельный запуск</span><span>Skills и агенты с ролями</span>
+      <span>Браузерная автоматизация</span><span>Анализ tone of voice</span><span>Контент-стратегия и карта тем</span>
+      <span>Промпт-инжиниринг</span><span>Контроль качества генерации</span>
+    </div>
+  </section>
+
+  <footer>Стиль собран по экспорту реального Telegram-канала. Автор канала не указан, чтобы сохранить его приватность. Код, обезличенные скиллы и инструкция по запуску — в <a href="https://github.com/nikkdrag17/ai-content-pipeline" target="_blank" rel="noopener">репозитории на GitHub</a>.</footer>
+</div>
+
+<script>
+const examples = [
+  {
+    title: "Кабмин обязал предустанавливать RuStore на Smart TV",
+    topic: "Ирония над новостями, законами и городом (постоянная)",
+    gist: "Требование о предустановке RuStore распространили на телевизоры со Smart TV. Аудитория магазина за год выросла на 17%, до 73 млн человек в месяц.",
+    link: "https://www.sostav.ru/publication/kabmin-obyazal-predustanavlivat-rustore-na-smart-tv-88591.html",
+    post: ["RuStore теперь будет в каждом телевизоре со Smart TV 📺",
+      "Предлагаю не мелочиться и сразу доработать:",
+      "1/ Холодильник. Открыл, чтобы поесть, закрыл с обновлёнными приложениями<br>2/ Чайник. Пока закипает, как раз всё скачается<br>3/ Робот-пылесос. Ездит по квартире и в каждом углу предлагает что-нибудь установить<br>4/ Утюг. Просто потому что почему бы и нет",
+      "Минцифры, у вас до 1 марта 2027 года, чтобы поправить список. Мне не сложно, обращайтесь 💅",
+      "P.S. Аудитория RuStore за год выросла на 17%, до 73 млн человек в месяц. Интересно, сколько из них потом окажутся телевизорами ✌🏻"]
+  },
+  {
+    title: "Роботы «Яндекса» начали доставлять лекарства из аптек",
+    topic: "Маркетплейсы, ритейл и сервисы (растущая)",
+    gist: "«Горздрав» и «36,6» вместе с Яндексом запустили доставку безрецептурных лекарств роботами в восьми районах Москвы. Доставка должна подешеветь на 45%, после теста роботов обещают запустить в других городах.",
+    link: "https://www.sostav.ru/publication/roboty-yandeksa-nachali-dostavlyat-lekarstva-iz-moskovskikh-aptek-88563.html",
+    post: ["Сценарий мечты: лежишь с температурой, а таблетки к подъезду привозит робот 🫠",
+      "«Горздрав» и «36,6» вместе с Яндексом запустили доставку безрецептурки роботами в восьми районах Москвы. Следишь за ним в Яндекс Go, выползаешь к подъезду, жмёшь кнопку «Открыть робота» и забираешь свои сопли-таблетки",
+      "Кнопка. «Открыть робота». Мы всё дальше от бога 👀",
+      "Обещают, что доставка подешевеет на 45%, а по итогам теста роботов пустят и в другие города, в том числе в Питер. Короче, Питер, мы ждём. Сезон простуд уже тут, а я всё ещё сама хожу в аптеку, как в каменном веке",
+      "P.S. до подъезда всё равно придётся дойти, но это я как-нибудь осилю 💅"]
+  },
+  {
+    title: "66 ведут каналы, 52 размещали рекламу: как крупнейшие интернет-магазины используют МАКС",
+    topic: "Разборы маркетинга, брендов и маркетплейсов (растущая)",
+    gist: "Сервис MyDash проверил топ-100 интернет-магазинов: у 66 есть канал в МАКС, 52 покупали рекламу в чужих каналах. Самый активный выпускает около 129 постов в месяц. Источник — блог сервиса аналитики, это помечено в отчёте.",
+    link: "https://vc.ru/id6152123/3258076-kak-internet-magaziny-ispolzuyut-maks",
+    post: ["Жесть, какой-то крупный интернет-магазин выпускает в МАКС около 129 постов в месяц",
+      "Я в свой канал в удачный месяц пишу штук 10 и уже считаю себя машиной контента 💅",
+      "Короче, MyDash проверил топ-100 интернет-магазинов: у 66 есть свой канал в МАКС, 52 хотя бы раз покупали рекламу в чужих каналах. А самый ленивый выдаёт около 4 постов в месяц. Вот это мой человек 🫠",
+      "Продолжаем наблюдать с MAXимальным интересом 👀",
+      "P.S. Исследование из блога сервиса, который продаёт аналитику каналов. Так что делаем поправку ✌🏻"]
+  }
+];
+function show(i) {
+  const e = examples[i];
+  document.getElementById("news-title").textContent = e.title;
+  document.getElementById("news-topic").textContent = e.topic;
+  document.getElementById("news-gist").textContent = e.gist;
+  document.getElementById("news-link").href = e.link;
+  document.getElementById("post").innerHTML =
+    e.post.map(p => "<p>" + p + "</p>").join("") +
+    '<p><a href="' + e.link + '" target="_blank" rel="noopener">🔗 источник</a></p><div class="meta">пост от агента</div>';
+  document.querySelectorAll(".switch button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.ex === String(i))));
+}
+document.querySelectorAll(".switch button").forEach(b => b.addEventListener("click", () => show(Number(b.dataset.ex))));
+show(0);
+</script>
+</body>
+</html>
